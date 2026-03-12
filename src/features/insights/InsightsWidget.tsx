@@ -9,19 +9,20 @@ import { useMemo } from 'react';
 interface InsightsWidgetProps {
     insights: Insight[];
     loading?: boolean;
+    stats?: {
+        count: number;
+        income: number;
+        expense: number;
+        balance: number;
+    } | null;
 }
 
-export function InsightsWidget({ insights, loading }: InsightsWidgetProps) {
+export function InsightsWidget({ insights, loading, stats }: InsightsWidgetProps) {
 
     // Safety check in case insights is undefined
     const validInsights = useMemo(() => Array.isArray(insights) ? insights : [], [insights]);
-
-    // if (validInsights.length === 0) return null; 
-
     const hasContent = validInsights.length > 0;
 
-    // If we want to hide it completely when empty, keep the return null. 
-    // But user asked "where is it", so let's show a "Good Healthy" state.
     if (!hasContent && !loading) {
         return (
             <Card className="border-l-4 border-l-green-500 bg-green-50/50 dark:bg-green-950/10 mb-8">
@@ -35,6 +36,12 @@ export function InsightsWidget({ insights, loading }: InsightsWidgetProps) {
                     <p className="text-sm text-muted-foreground">
                         No spending alerts or anomalies detected. You are on track!
                     </p>
+                    {stats && (
+                        <div className="mt-2 pt-2 border-t border-green-200 dark:border-green-900 text-xs text-muted-foreground">
+                            DEBUG: Analyzed {stats.count} transactions.
+                            Income: {stats.income}, Expense: {stats.expense}.
+                        </div>
+                    )}
                 </CardContent>
             </Card>
         );

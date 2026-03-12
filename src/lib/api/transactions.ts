@@ -53,5 +53,20 @@ export const transactionService = {
             active: true,
             createdAt: serverTimestamp()
         });
+    },
+
+    async batchAddTransactions(transactions: TransactionData[], householdId: string, userId: string): Promise<number> {
+        // Firestore batch is limited to 500 ops. For simplicity we'll just loop await for now to avoid complexity of batch chunking
+        // since import is rare.
+        let count = 0;
+        for (const data of transactions) {
+            try {
+                await this.addTransaction(data, householdId, userId);
+                count++;
+            } catch (e) {
+                console.error("Failed to import transaction", data, e);
+            }
+        }
+        return count;
     }
 };

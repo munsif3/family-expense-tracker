@@ -32,5 +32,18 @@ export const assetService = {
             ...data,
             buyDate: Timestamp.fromDate(data.buyDate),
         });
+    },
+
+    async batchAddAssets(assets: AssetData[], householdId: string, userId: string, currency: string): Promise<number> {
+        let count = 0;
+        for (const data of assets) {
+            try {
+                await this.addAsset(data, householdId, userId, currency);
+                count++;
+            } catch (e) {
+                console.error("Failed to import asset", data, e);
+            }
+        }
+        return count;
     }
 };

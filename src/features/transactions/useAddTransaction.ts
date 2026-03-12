@@ -26,10 +26,16 @@ export function useAddTransaction(
     transactionToEdit?: Transaction,
     open?: boolean,
     onOpenChange?: (open: boolean) => void,
-    defaultDate?: Date
+    defaultDate?: Date,
+    onTransactionSaved?: () => void,
 ) {
     const { user, profile, household } = useAuth();
     const [loading, setLoading] = useState(false);
+
+    // Load last-used payment method from localStorage
+    const lastPaymentMethod = typeof window !== 'undefined'
+        ? localStorage.getItem('lastPaymentMethod') || ''
+        : '';
 
     const form = useForm<TransactionFormValues>({
         resolver: zodResolver(transactionSchema),
@@ -41,7 +47,7 @@ export function useAddTransaction(
             description: '',
             isRecurring: false,
             interval: 'monthly',
-            paymentMethodId: '',
+            paymentMethodId: lastPaymentMethod,
         },
     });
 
@@ -126,6 +132,14 @@ export function useAddTransaction(
 
             onOpenChange?.(false);
             if (!transactionToEdit) form.reset();
+
+            // Save last-used payment method for smart defaults
+            if (data.paymentMethodId) {
+                localStorage.setItem('lastPaymentMethod', data.paymentMethodId);
+            }
+
+            // Notify parent (used for streak updates, etc.)
+            onTransactionSaved?.();
         } catch (error) {
             console.error("Error saving transaction:", error);
         } finally {

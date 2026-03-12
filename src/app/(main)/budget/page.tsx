@@ -26,6 +26,8 @@ import {
 import { useState } from 'react';
 import { RecalculateBudgetsButton } from '@/features/budget/components/RecalculateBudgetsButton';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { DataExportButton, DataImportButton } from '@/components/common/DataExportImport';
+import { budgetService } from '@/lib/api/budgets';
 
 export default function BudgetPage() {
     const {
@@ -62,6 +64,38 @@ export default function BudgetPage() {
                     <p className="text-muted-foreground mt-1">Manage your spending limits per year</p>
                 </div>
                 <div className="flex items-center gap-2 flex-wrap justify-end">
+                    <DataExportButton
+                        data={categories.map(cat => ({
+                            categoryId: cat.id,
+                            categoryName: cat.name,
+                            year: selectedYear,
+                            budgetAnnual: cat.budgets?.[selectedYear.toString()] || 0
+                        }))}
+                        filename={`budget-${selectedYear}.csv`}
+                    />
+                    <DataImportButton
+                        sampleData={[{
+                            categoryId: 'food-id-123',
+                            categoryName: 'Food',
+                            year: selectedYear,
+                            budgetAnnual: 5000
+                        }]}
+                        onImport={async (data) => {
+                            const budgetsToUpdate = data.map(d => ({
+                                categoryId: d.categoryId, // Should handle name lookup if ID missing, but let's stick to ID for now
+                                year: Number(d.year) || selectedYear,
+                                amount: Number(d.budgetAnnual) || 0
+                            }));
+
+                            const count = await budgetService.batchUpdateBudgets(budgetsToUpdate);
+                            if (count > 0) {
+                                toast.success(`Updated ${count} budget categories for ${selectedYear}`);
+                                // Force refresh by reloading logic or invalidating cache? 
+                                // simplistic way: window.location.reload() or re-trigger fetch.
+                                // Since useBudget might not expose refetch, we might rely on realtime or just let user refresh if needed.
+                                // Actually useFirestoreCollection is realtime! So it should update automatically.
+                            }
+                        }} />
                     <RecalculateBudgetsButton year={selectedYear} />
 
                     <Select value={selectedYear.toString()} onValueChange={(val) => setSelectedYear(parseInt(val))}>
@@ -89,10 +123,14 @@ export default function BudgetPage() {
                 </CardHeader>
                 <CardContent>
                     <div className="grid gap-6">
-                        {budgetStatus.map((item) => (
+                        {budgetStatus.map((item) => {
+                            const pct = item.budgetAnnual > 0 ? item.spent / item.budgetAnnual : 0;
+                            const emoji = pct > 1 ? '🔴' : pct > 0.7 ? '🟡' : '🟢';
+                            return (
                             <div key={item.name} className="space-y-1">
                                 <div className="flex items-center justify-between mb-1">
                                     <div className="flex items-center gap-2">
+                                        <span className="text-sm">{emoji}</span>
                                         <div className="w-3 h-3 rounded-full" style={{ backgroundColor: item.color }} />
                                         <span className="font-semibold text-sm">{item.name}</span>
                                     </div>
@@ -107,7 +145,8 @@ export default function BudgetPage() {
                                     currency={currency}
                                 />
                             </div>
-                        ))}
+                            );
+                        })}
                         {budgetStatus.length === 0 && <p className="text-sm text-muted-foreground">No data for this year.</p>}
                     </div>
                 </CardContent>
@@ -179,9 +218,13 @@ export default function BudgetPage() {
                                         </div>
 
                                         <div className="mt-2 grid gap-3">
-                                            {month.items.map(item => (
+                                            {month.items.map(item => {
+                                                const itemPct = item.budgetAnnual > 0 ? item.spent / (item.budgetAnnual / 12) : 0;
+                                                const itemEmoji = itemPct > 1 ? '🔴' : itemPct > 0.7 ? '🟡' : '🟢';
+                                                return (
                                                 <div key={item.name} className="flex items-center justify-between text-sm">
                                                     <div className="flex items-center gap-2">
+                                                        <span className="text-xs">{itemEmoji}</span>
                                                         <div className="w-2 h-2 rounded-full" style={{ backgroundColor: item.color }} />
                                                         <span>{item.name}</span>
                                                     </div>
@@ -199,7 +242,8 @@ export default function BudgetPage() {
                                                         </span>
                                                     </div>
                                                 </div>
-                                            ))}
+                                                );
+                                            })}
                                             {month.items.length === 0 && <p className="text-xs text-muted-foreground">No spending recorded.</p>}
                                         </div>
                                     </div>

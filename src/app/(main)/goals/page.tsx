@@ -16,9 +16,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { FinancialProfileForm } from '@/features/planning/components/FinancialProfileForm';
 import { FeasibilityView } from '@/features/planning/components/FeasibilityView';
 import { useSavings } from '@/features/savings/useSavings';
+import { DataExportButton, DataImportButton } from '@/components/common/DataExportImport';
 
 export default function GoalsPage() {
-    const { goals, loading: goalsLoading, addGoal, updateGoal, deleteGoal } = useGoals();
+    const { goals, loading: goalsLoading, addGoal, updateGoal, deleteGoal, batchAddGoals } = useGoals();
     const { household, profile: userProfile } = useAuth();
     const { profile, loading: profileLoading, updateProfile } = useFinancialProfile(userProfile?.householdId || undefined);
     const { assets } = useSavings();
@@ -96,9 +97,49 @@ export default function GoalsPage() {
                         <TabsTrigger value="planning">Feasibility & Strategy</TabsTrigger>
                     </TabsList>
 
-                    <Button onClick={() => setIsAddOpen(true)} className="hidden md:flex">
-                        <Plus className="mr-2 h-4 w-4" /> Add Goal
-                    </Button>
+                    <div className="flex items-center gap-2 hidden md:flex">
+                        <DataExportButton
+                            data={goals}
+                            filename="goals.csv"
+                        />
+                        <DataImportButton
+                            sampleData={[{
+                                name: 'New Car',
+                                targetAmount: 20000,
+                                currentAmount: 5000,
+                                deadline: new Date().toISOString(),
+                                color: '#ff0000',
+                                icon: 'car',
+                                category: 'medium-term',
+                                priority: 'high',
+                                monthlyContribution: 500,
+                                inflationRate: 2,
+                                riskLevel: 'moderate'
+                            }]}
+                            onImport={async (data) => {
+                                const validData = data.map(d => {
+                                    const safeParse = (val: any, fallback: any) => {
+                                        if (typeof val === 'string') {
+                                            try { return JSON.parse(val); } catch { return fallback; }
+                                        }
+                                        return val || fallback;
+                                    };
+
+                                    return {
+                                        ...d,
+                                        targetAmount: Number(d.targetAmount) || 0,
+                                        currentAmount: Number(d.currentAmount) || 0,
+                                        deadline: d.deadline ? new Date(d.deadline) : undefined,
+                                        fundingSourceIds: safeParse(d.fundingSourceIds, [])
+                                    };
+                                }) as Partial<FinancialGoal>[];
+                                const count = await batchAddGoals(validData);
+                                if (count > 0) toast.success(`Imported ${count} goals`);
+                            }} />
+                        <Button onClick={() => setIsAddOpen(true)}>
+                            <Plus className="mr-2 h-4 w-4" /> Add Goal
+                        </Button>
+                    </div>
                 </div>
 
                 <TabsContent value="list" className="space-y-6">

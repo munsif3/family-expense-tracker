@@ -67,5 +67,27 @@ export function useGoals() {
         await deleteDoc(doc(db, 'goals', id));
     };
 
-    return { goals, loading, addGoal, updateGoal, deleteGoal };
+    const batchAddGoals = async (goals: Partial<FinancialGoal>[]) => {
+        if (!profile?.householdId || !profile?.uid) return 0;
+        let count = 0;
+        for (const g of goals) {
+            try {
+                // Basic validation
+                if (!g.name || !g.targetAmount) continue;
+
+                await addDoc(collection(db, 'goals'), {
+                    ...cleanData(g),
+                    householdId: profile.householdId,
+                    userId: profile.uid,
+                    createdAt: serverTimestamp()
+                });
+                count++;
+            } catch (e) {
+                console.error("Failed to import goal", g, e);
+            }
+        }
+        return count;
+    };
+
+    return { goals, loading, addGoal, updateGoal, deleteGoal, batchAddGoals };
 }

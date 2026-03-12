@@ -9,11 +9,17 @@ import { Plus, MapPin, Calendar } from 'lucide-react';
 import { AddTripModal } from './AddTripModal';
 import { format } from 'date-fns';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { DataExportButton, DataImportButton } from '@/components/common/DataExportImport';
+import { useAuth } from '@/features/auth/AuthContext';
+import { tripService } from '@/lib/api/trips';
+import { Trip } from '../types';
+import { toast } from 'sonner';
 
 export function TripsList() {
     const { trips, loading, error } = useTrips();
     const [isModalOpen, setIsModalOpen] = useState(false);
     const router = useRouter();
+    const { user } = useAuth();
 
     const handleTripClick = (id: string) => {
         router.push(`/trip?id=${id}`);
@@ -29,9 +35,54 @@ export function TripsList() {
                     <h1 className="text-3xl font-bold tracking-tight">Trips</h1>
                     <p className="text-muted-foreground">Manage your travel expenses and participants.</p>
                 </div>
-                <Button onClick={() => setIsModalOpen(true)}>
-                    <Plus className="mr-2 h-4 w-4" /> New Trip
-                </Button>
+                <div className="flex items-center gap-2">
+                    <DataExportButton data={trips} filename="trips.csv" />
+                    <DataImportButton
+                        sampleData={[{
+                            tripName: 'Summer Vacation',
+                            location: 'Paris, France',
+                            startDate: new Date().toISOString(),
+                            endDate: new Date().toISOString(),
+                            tripType: 'international',
+                            participantIds: [], // 'user1,user2' or JSON array
+                            usedCurrencies: ['USD', 'EUR'],
+                            accommodations: [],
+                            budgets: [],
+                            budgetRates: {}
+                        }]}
+                        onImport={async (data) => {
+                            if (!user?.uid) return;
+                            const validData = data.map(d => {
+                                // Helper to safe parse JSON if it's a string
+                                const safeParse = (val: any, fallback: any) => {
+                                    if (typeof val === 'string') {
+                                        try { return JSON.parse(val); } catch { return fallback; }
+                                    }
+                                    return val || fallback;
+                                };
+
+                                return {
+                                    ...d,
+                                    participantIds: safeParse(d.participantIds, []),
+                                    usedCurrencies: safeParse(d.usedCurrencies, []),
+                                    accommodations: safeParse(d.accommodations, []),
+                                    budgets: safeParse(d.budgets, []),
+                                    budgetRates: safeParse(d.budgetRates, {}),
+                                    // Handle dates if they are strings
+                                    startDate: d.startDate ? new Date(d.startDate) : undefined,
+                                    endDate: d.endDate ? new Date(d.endDate) : undefined,
+                                };
+                            }) as Partial<Trip>[];
+
+                            const count = await tripService.batchAddTrips(validData, user.uid);
+                            if (count > 0) {
+                                toast.success(`Imported ${count} trips`);
+                            }
+                        }} />
+                    <Button onClick={() => setIsModalOpen(true)}>
+                        <Plus className="mr-2 h-4 w-4" /> New Trip
+                    </Button>
+                </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

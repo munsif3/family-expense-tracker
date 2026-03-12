@@ -24,6 +24,7 @@ interface TransactionListProps {
 export function TransactionList({ transactions, loading, compact }: TransactionListProps) {
     const [editingTx, setEditingTx] = useState<Transaction | null>(null);
     const [deletingTx, setDeletingTx] = useState<Transaction | null>(null);
+    const { profile } = useAuth(); // Needed for householdId
 
     if (loading) {
         return <LoadingSpinner size="md" className="py-8" text="Loading transactions..." />;
@@ -40,7 +41,6 @@ export function TransactionList({ transactions, loading, compact }: TransactionL
         )
     }
 
-    const { profile } = useAuth(); // Needed for householdId
 
     const handleDelete = async () => {
         if (!deletingTx || !profile?.householdId) return;

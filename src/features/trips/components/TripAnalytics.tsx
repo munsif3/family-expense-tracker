@@ -225,7 +225,7 @@ export function TripAnalytics({ funds, expenses, returns, participants, budgetIt
                     <CardHeader className="flex flex-row items-center justify-between pb-2">
                         <CardTitle className="text-base font-medium">Expenses by Category</CardTitle>
                     </CardHeader>
-                    <CardContent className="h-[300px]">
+                    <CardContent className="h-[300px] min-h-[300px] w-full min-w-0">
                         <ResponsiveContainer width="100%" height="100%">
                             <PieChart>
                                 <Pie
@@ -255,7 +255,7 @@ export function TripAnalytics({ funds, expenses, returns, participants, budgetIt
                     <CardHeader>
                         <CardTitle>Net Balances</CardTitle>
                     </CardHeader>
-                    <CardContent className="h-[300px]">
+                    <CardContent className="h-[300px] min-h-[300px] w-full min-w-0">
                         <ResponsiveContainer width="100%" height="100%">
                             <BarChart data={balanceData} layout="vertical" margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
                                 <CartesianGrid strokeDasharray="3 3" />
@@ -281,7 +281,7 @@ export function TripAnalytics({ funds, expenses, returns, participants, budgetIt
                     <CardHeader>
                         <CardTitle>Contributions by Member</CardTitle>
                     </CardHeader>
-                    <CardContent className="h-[300px]">
+                    <CardContent className="h-[300px] min-h-[300px] w-full min-w-0">
                         <ResponsiveContainer width="100%" height="100%">
                             <BarChart
                                 data={Object.entries(byUser).map(([uid, stats]) => ({
@@ -308,7 +308,7 @@ export function TripAnalytics({ funds, expenses, returns, participants, budgetIt
                     <CardHeader>
                         <CardTitle>Spending by Member</CardTitle>
                     </CardHeader>
-                    <CardContent className="h-[300px]">
+                    <CardContent className="h-[300px] min-h-[300px] w-full min-w-0">
                         <ResponsiveContainer width="100%" height="100%">
                             <BarChart
                                 data={Object.entries(byUser).map(([uid, stats]) => ({

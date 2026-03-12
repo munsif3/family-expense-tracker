@@ -3,13 +3,13 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Plus } from 'lucide-react';
+import { Plus, ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import { Asset } from '@/types';
 import { useAddAsset } from './useAddAsset';
 import { DatePicker } from '@/components/ui/date-picker';
 import { Controller } from 'react-hook-form';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { cn } from '@/lib/utils';
 
 interface AddAssetModalProps {
     assetToEdit?: Asset;
@@ -17,11 +17,26 @@ interface AddAssetModalProps {
     onOpenChange?: (open: boolean) => void;
 }
 
+const TYPE_CARDS: { value: string; label: string; emoji: string; description: string }[] = [
+    { value: 'FD', label: 'Fixed Deposit', emoji: '🏦', description: 'Bank FDs with interest' },
+    { value: 'Gold', label: 'Gold / Silver', emoji: '🥇', description: 'Physical or digital gold' },
+    { value: 'Stock', label: 'Stocks / MFs', emoji: '📈', description: 'Stocks & mutual funds' },
+    { value: 'Property', label: 'Real Estate', emoji: '🏠', description: 'Land, flat, or house' },
+    { value: 'Crypto', label: 'Crypto', emoji: '₿', description: 'Bitcoin, Ethereum, etc.' },
+    { value: 'Jewellery', label: 'Jewellery', emoji: '💎', description: 'Gold, diamond jewellery' },
+    { value: 'MonthlySaving', label: 'Monthly Saving', emoji: '🐖', description: 'SIP or recurring deposit' },
+    { value: 'Bank', label: 'Bank Account', emoji: '💳', description: 'Savings or current account' },
+];
+
 export function AddAssetModal({ assetToEdit, open: controlledOpen, onOpenChange }: AddAssetModalProps) {
     const [internalOpen, setInternalOpen] = useState(false);
+    const [step, setStep] = useState(assetToEdit ? 2 : 1); // Skip step 1 if editing
 
     const isOpen = controlledOpen !== undefined ? controlledOpen : internalOpen;
-    const setOpen = onOpenChange || setInternalOpen;
+    const setOpen = (val: boolean) => {
+        if (!val) setStep(assetToEdit ? 2 : 1); // Reset on close
+        (onOpenChange || setInternalOpen)(val);
+    };
 
     const { form, loading, submitAsset, ASSET_TYPES, members } = useAddAsset(assetToEdit, isOpen, setOpen);
     const selectedType = form.watch('type');
@@ -30,15 +45,17 @@ export function AddAssetModal({ assetToEdit, open: controlledOpen, onOpenChange 
     // Auto-calculate home currency amount
     const originalAmount = form.watch('originalAmount');
     const exchangeRate = form.watch('exchangeRate');
-
-    // Use useEffect to update amountInvested when inputs change
-    // We only update if isForeign is true to avoid overwriting manual input otherwise
     if (isForeign && originalAmount && exchangeRate) {
         const calculated = (parseFloat(originalAmount) * parseFloat(exchangeRate)).toFixed(2);
         if (!isNaN(parseFloat(calculated)) && form.getValues('amountInvested') !== calculated) {
             form.setValue('amountInvested', calculated, { shouldValidate: true });
         }
     }
+
+    const handleTypeSelect = (type: string) => {
+        form.setValue('type', type);
+        setStep(2);
+    };
 
     return (
         <Dialog open={isOpen} onOpenChange={setOpen}>
@@ -49,92 +66,95 @@ export function AddAssetModal({ assetToEdit, open: controlledOpen, onOpenChange 
                     </Button>
                 </DialogTrigger>
             )}
-            <DialogContent className="sm:max-w-[425px] max-h-[90vh] overflow-y-auto">
+            <DialogContent className="sm:max-w-[480px] max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
-                    <DialogTitle>{assetToEdit ? 'Edit Investment' : 'Add New Investment'}</DialogTitle>
+                    <DialogTitle>
+                        {assetToEdit ? 'Edit Investment' : step === 1 ? 'Choose Asset Type' : step === 2 ? `Add ${TYPE_CARDS.find(t => t.value === selectedType)?.label || 'Investment'}` : 'Review & Save'}
+                    </DialogTitle>
                     <DialogDescription>
-                        Track your FDs, Gold, Stocks, or other assets.
+                        {step === 1 ? 'What type of investment do you want to track?' : step === 2 ? 'Fill in the details for your asset.' : 'Review your entry before saving.'}
                     </DialogDescription>
                 </DialogHeader>
-                {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-                <form onSubmit={form.handleSubmit(submitAsset as any)} className="space-y-4 pt-4">
 
-                    <div className="grid grid-cols-4 items-center gap-4">
-                        <Label className="text-right">Type</Label>
-                        <div className="col-span-3">
-                            <Select
-                                onValueChange={(val) => form.setValue('type', val)}
-                                defaultValue={form.getValues('type')}
-                                value={form.watch('type')}
+                {/* Step Indicator */}
+                {!assetToEdit && (
+                    <div className="flex items-center justify-center gap-2 py-2">
+                        {[1, 2, 3].map(s => (
+                            <div key={s} className={cn(
+                                "w-8 h-1 rounded-full transition-all",
+                                s <= step ? "bg-primary" : "bg-muted"
+                            )} />
+                        ))}
+                    </div>
+                )}
+
+                {/* ====== STEP 1: Type Picker ====== */}
+                {step === 1 && (
+                    <div className="grid grid-cols-2 gap-3 py-2">
+                        {TYPE_CARDS.map(card => (
+                            <button
+                                key={card.value}
+                                type="button"
+                                onClick={() => handleTypeSelect(card.value)}
+                                className={cn(
+                                    "flex flex-col items-center gap-1.5 p-4 rounded-xl border-2 transition-all",
+                                    "hover:border-primary hover:bg-primary/5 hover:scale-[1.02] active:scale-[0.98]",
+                                    selectedType === card.value
+                                        ? "border-primary bg-primary/5 shadow-sm"
+                                        : "border-muted bg-background"
+                                )}
                             >
-                                <SelectTrigger>
-                                    <SelectValue placeholder="Asset Type" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {ASSET_TYPES.map(t => (
-                                        <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
+                                <span className="text-2xl">{card.emoji}</span>
+                                <span className="text-sm font-semibold">{card.label}</span>
+                                <span className="text-[10px] text-muted-foreground text-center leading-tight">{card.description}</span>
+                            </button>
+                        ))}
+                    </div>
+                )}
+
+                {/* ====== STEP 2: Asset Details ====== */}
+                {step === 2 && (
+                    /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+                    <form id="asset-form" onSubmit={form.handleSubmit(submitAsset as any)} className="space-y-4 py-2">
+                        {/* Common Fields */}
+                        <div className="space-y-2">
+                            <Label>Name</Label>
+                            <Input placeholder="Asset Name" {...form.register('name')} />
                         </div>
-                    </div>
 
-                    <div className="grid grid-cols-4 items-center gap-4">
-                        <Label htmlFor="name" className="text-right">Name</Label>
-                        <Input id="name" className="col-span-3" placeholder="Asset Name" {...form.register('name')} />
-                    </div>
-
-                    <div className="grid grid-cols-4 items-center gap-4">
-                        <Label htmlFor="amount" className="text-right">Invested</Label>
-                        <div className="col-span-3 space-y-2">
-                            <Input
-                                id="amount"
-                                type="number"
-                                step="0.01"
-                                placeholder="0.00"
-                                {...form.register('amountInvested')}
-                                readOnly={!!isForeign}
-                                className={isForeign ? "bg-muted" : ""}
-                            />
-                            <div className="flex items-center space-x-2">
-                                <input
-                                    type="checkbox"
-                                    id="isForeign"
-                                    className="h-4 w-4 rounded border-gray-300 accent-primary focus:ring-primary"
-                                    {...form.register('isForeignCurrency')}
+                        <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                                <Label>Amount Invested</Label>
+                                <Input
+                                    type="number" step="0.01" placeholder="0.00"
+                                    {...form.register('amountInvested')}
+                                    readOnly={!!isForeign}
+                                    className={isForeign ? "bg-muted" : ""}
                                 />
-                                <Label htmlFor="isForeign" className="font-normal text-xs text-muted-foreground cursor-pointer">
-                                    Paid in foreign currency?
-                                </Label>
+                            </div>
+                            <div className="space-y-2">
+                                <Label>Current Value</Label>
+                                <Input type="number" step="0.01" placeholder="(Optional)" {...form.register('currentValue')} />
                             </div>
                         </div>
-                    </div>
 
-                    {isForeign && (
-                        <div className="p-3 bg-muted/30 rounded-md space-y-3 border border-dashed">
-                            <div className="grid grid-cols-4 items-center gap-4">
-                                <Label htmlFor="origAmount" className="text-right text-xs">Orig. Amount</Label>
-                                <Input id="origAmount" type="number" step="0.01" className="col-span-3 h-8 text-sm" placeholder="e.g. 1000" {...form.register('originalAmount')} />
-                            </div>
-                            <div className="grid grid-cols-4 items-center gap-4">
-                                <Label htmlFor="origCurr" className="text-right text-xs">Currency</Label>
-                                <Input id="origCurr" className="col-span-3 h-8 text-sm" placeholder="e.g. SGD" {...form.register('originalCurrency')} />
-                            </div>
-                            <div className="grid grid-cols-4 items-center gap-4">
-                                <Label htmlFor="exRate" className="text-right text-xs">Rate</Label>
-                                <Input id="exRate" type="number" step="0.01" className="col-span-3 h-8 text-sm" placeholder="e.g. 62.5" {...form.register('exchangeRate')} />
-                            </div>
+                        <div className="flex items-center space-x-2">
+                            <input type="checkbox" id="isForeign" className="h-4 w-4 rounded border-gray-300 accent-primary" {...form.register('isForeignCurrency')} />
+                            <Label htmlFor="isForeign" className="font-normal text-xs text-muted-foreground cursor-pointer">Paid in foreign currency?</Label>
                         </div>
-                    )}
 
-                    <div className="grid grid-cols-4 items-center gap-4">
-                        <Label htmlFor="current" className="text-right">Cur. Value</Label>
-                        <Input id="current" type="number" step="0.01" className="col-span-3" placeholder="(Optional)" {...form.register('currentValue')} />
-                    </div>
+                        {isForeign && (
+                            <div className="p-3 bg-muted/30 rounded-md space-y-3 border border-dashed">
+                                <div className="grid grid-cols-3 gap-2">
+                                    <Input type="number" step="0.01" placeholder="Amount" {...form.register('originalAmount')} />
+                                    <Input placeholder="Currency (SGD)" {...form.register('originalCurrency')} />
+                                    <Input type="number" step="0.01" placeholder="Rate" {...form.register('exchangeRate')} />
+                                </div>
+                            </div>
+                        )}
 
-                    <div className="grid grid-cols-4 items-center gap-4">
-                        <Label htmlFor="date" className="text-right">Buy Date</Label>
-                        <div className="col-span-3">
+                        <div className="space-y-2">
+                            <Label>Buy Date</Label>
                             <Controller
                                 control={form.control}
                                 name="buyDate"
@@ -143,22 +163,15 @@ export function AddAssetModal({ assetToEdit, open: controlledOpen, onOpenChange 
                                 )}
                             />
                         </div>
-                    </div>
 
-                    {/* Dynamic Fields */}
-                    {selectedType === 'FD' && (
-                        <>
-                            <div className="grid grid-cols-4 items-center gap-4">
-                                <Label htmlFor="bankName" className="text-right">Bank Name</Label>
-                                <Input id="bankName" className="col-span-3" placeholder="e.g. HDFC" {...form.register('bankName')} />
-                            </div>
-                            <div className="grid grid-cols-4 items-center gap-4">
-                                <Label htmlFor="interestRate" className="text-right">Interest %</Label>
-                                <Input id="interestRate" className="col-span-3" placeholder="e.g. 7.5" {...form.register('interestRate')} />
-                            </div>
-                            <div className="grid grid-cols-4 items-center gap-4">
-                                <Label htmlFor="maturityDate" className="text-right">Maturity Date</Label>
-                                <div className="col-span-3">
+                        {/* ---- Type-Specific Fields ---- */}
+                        {selectedType === 'FD' && (
+                            <div className="space-y-3 p-3 rounded-lg bg-muted/20 border">
+                                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">FD Details</p>
+                                <Input placeholder="Bank Name" {...form.register('bankName')} />
+                                <Input placeholder="Interest Rate %" {...form.register('interestRate')} />
+                                <div className="space-y-1">
+                                    <Label className="text-xs">Maturity Date</Label>
                                     <Controller
                                         control={form.control}
                                         name="maturityDate"
@@ -168,57 +181,38 @@ export function AddAssetModal({ assetToEdit, open: controlledOpen, onOpenChange 
                                     />
                                 </div>
                             </div>
-                        </>
-                    )}
+                        )}
 
-                    {selectedType === 'Gold' && (
-                        <>
-                            <div className="grid grid-cols-4 items-center gap-4">
-                                <Label htmlFor="weight" className="text-right">Weight (g)</Label>
-                                <Input id="weight" className="col-span-3" placeholder="e.g. 10.5" {...form.register('weightInGrams')} />
+                        {selectedType === 'Gold' && (
+                            <div className="space-y-3 p-3 rounded-lg bg-muted/20 border">
+                                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Gold Details</p>
+                                <Input placeholder="Weight in grams" {...form.register('weightInGrams')} />
+                                <Input placeholder="Purity (e.g. 24K)" {...form.register('purityInKarats')} />
                             </div>
-                            <div className="grid grid-cols-4 items-center gap-4">
-                                <Label htmlFor="purity" className="text-right">Purity</Label>
-                                <Input id="purity" className="col-span-3" placeholder="e.g. 24K" {...form.register('purityInKarats')} />
-                            </div>
-                        </>
-                    )}
+                        )}
 
-                    {selectedType === 'Stock' && (
-                        <>
-                            <div className="grid grid-cols-4 items-center gap-4">
-                                <Label htmlFor="ticker" className="text-right">Ticker</Label>
-                                <Input id="ticker" className="col-span-3" placeholder="e.g. NIFTYBEES" {...form.register('ticker')} />
+                        {selectedType === 'Stock' && (
+                            <div className="space-y-3 p-3 rounded-lg bg-muted/20 border">
+                                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Stock Details</p>
+                                <Input placeholder="Ticker Symbol" {...form.register('ticker')} />
+                                <Input placeholder="Quantity" {...form.register('quantity')} />
                             </div>
-                            <div className="grid grid-cols-4 items-center gap-4">
-                                <Label htmlFor="qty" className="text-right">Quantity</Label>
-                                <Input id="qty" className="col-span-3" placeholder="e.g. 50" {...form.register('quantity')} />
-                            </div>
-                        </>
-                    )}
+                        )}
 
-                    {selectedType === 'Property' && (
-                        <>
-                            <div className="grid grid-cols-4 items-center gap-4">
-                                <Label htmlFor="location" className="text-right">Location</Label>
-                                <Input id="location" className="col-span-3" placeholder="City or Area" {...form.register('location')} />
+                        {selectedType === 'Property' && (
+                            <div className="space-y-3 p-3 rounded-lg bg-muted/20 border">
+                                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Property Details</p>
+                                <Input placeholder="Location" {...form.register('location')} />
+                                <Input placeholder="Area (sqft)" {...form.register('areaInSqFt')} />
                             </div>
-                            <div className="grid grid-cols-4 items-center gap-4">
-                                <Label htmlFor="area" className="text-right">Area (sqft)</Label>
-                                <Input id="area" className="col-span-3" placeholder="e.g. 1200" {...form.register('areaInSqFt')} />
-                            </div>
-                        </>
-                    )}
+                        )}
 
-                    {selectedType === 'MonthlySaving' && (
-                        <>
-                            <div className="grid grid-cols-4 items-center gap-4">
-                                <Label htmlFor="monthlyAmount" className="text-right">Monthly Amt</Label>
-                                <Input id="monthlyAmount" className="col-span-3" placeholder="e.g. 5000" {...form.register('monthlyAmount')} />
-                            </div>
-                            <div className="grid grid-cols-4 items-center gap-4">
-                                <Label htmlFor="startDate" className="text-right">Start Date</Label>
-                                <div className="col-span-3">
+                        {selectedType === 'MonthlySaving' && (
+                            <div className="space-y-3 p-3 rounded-lg bg-muted/20 border">
+                                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">SIP Details</p>
+                                <Input placeholder="Monthly Amount" {...form.register('monthlyAmount')} />
+                                <div className="space-y-1">
+                                    <Label className="text-xs">Start Date</Label>
                                     <Controller
                                         control={form.control}
                                         name="startDate"
@@ -228,88 +222,124 @@ export function AddAssetModal({ assetToEdit, open: controlledOpen, onOpenChange 
                                     />
                                 </div>
                             </div>
-                        </>
-                    )}
+                        )}
 
-                    {selectedType === 'Crypto' && (
-                        <>
-                            <div className="grid grid-cols-4 items-center gap-4">
-                                <Label htmlFor="symbol" className="text-right">Symbol</Label>
-                                <Input id="symbol" className="col-span-3" placeholder="e.g. BTC" {...form.register('symbol')} />
+                        {selectedType === 'Crypto' && (
+                            <div className="space-y-3 p-3 rounded-lg bg-muted/20 border">
+                                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Crypto Details</p>
+                                <Input placeholder="Symbol (e.g. BTC)" {...form.register('symbol')} />
+                                <Input placeholder="Quantity" {...form.register('quantity')} />
+                                <Input placeholder="Wallet (optional)" {...form.register('wallet')} />
                             </div>
-                            <div className="grid grid-cols-4 items-center gap-4">
-                                <Label htmlFor="cryptoQty" className="text-right">Quantity</Label>
-                                <Input id="cryptoQty" className="col-span-3" placeholder="e.g. 0.5" {...form.register('quantity')} />
-                            </div>
-                            <div className="grid grid-cols-4 items-center gap-4">
-                                <Label htmlFor="wallet" className="text-right">Wallet</Label>
-                                <Input id="wallet" className="col-span-3" placeholder="e.g. Metamask (Optional)" {...form.register('wallet')} />
-                            </div>
-                        </>
-                    )}
+                        )}
 
-                    {selectedType === 'Jewellery' && (
-                        <>
-                            <div className="grid grid-cols-4 items-center gap-4">
-                                <Label htmlFor="description" className="text-right">Description</Label>
-                                <Input id="description" className="col-span-3" placeholder="e.g. Gold Necklace" {...form.register('description')} />
+                        {selectedType === 'Jewellery' && (
+                            <div className="space-y-3 p-3 rounded-lg bg-muted/20 border">
+                                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Jewellery Details</p>
+                                <Input placeholder="Description" {...form.register('description')} />
+                                <Input placeholder="Weight (g)" {...form.register('weightInGrams')} />
+                                <Input placeholder="Valuation" {...form.register('valuation')} />
                             </div>
-                            <div className="grid grid-cols-4 items-center gap-4">
-                                <Label htmlFor="jWeight" className="text-right">Weight (g)</Label>
-                                <Input id="jWeight" className="col-span-3" placeholder="e.g. 20" {...form.register('weightInGrams')} />
-                            </div>
-                            <div className="grid grid-cols-4 items-center gap-4">
-                                <Label htmlFor="valuation" className="text-right">Valuation</Label>
-                                <Input id="valuation" className="col-span-3" placeholder="e.g. Certified Value" {...form.register('valuation')} />
-                            </div>
-                        </>
-                    )}
+                        )}
 
-                    <div className="grid grid-cols-4 items-center gap-4">
-                        <Label htmlFor="source" className="text-right">Source</Label>
-                        <Input id="source" className="col-span-3" placeholder="e.g. Savings from Bank A" {...form.register('source')} />
-                    </div>
+                        {/* Source */}
+                        <div className="space-y-2">
+                            <Label>Source</Label>
+                            <Input placeholder="e.g. Savings from Bank A" {...form.register('source')} />
+                        </div>
 
-                    <div className="grid grid-cols-4 items-start gap-4">
-                        <Label className="text-right pt-2">Owners</Label>
-                        <div className="col-span-3 space-y-2 border rounded-md p-3">
-                            {members.length === 0 && <p className="text-sm text-muted-foreground">Loading members...</p>}
-                            {members.map(member => (
-                                <div key={member.uid} className="flex items-center space-x-2">
-                                    <input
-                                        type="checkbox"
-                                        id={`owner-${member.uid}`}
-                                        checked={form.watch('ownerIds')?.includes(member.uid)}
-                                        onChange={(e) => {
-                                            const checked = e.target.checked;
-                                            const current = form.getValues('ownerIds') || [];
-                                            if (checked) {
-                                                form.setValue('ownerIds', [...current, member.uid], { shouldValidate: true });
-                                            } else {
-                                                form.setValue('ownerIds', current.filter(id => id !== member.uid), { shouldValidate: true });
-                                            }
-                                        }}
-                                        className="h-4 w-4 rounded border-gray-300 accent-primary focus:ring-primary"
-                                    />
-                                    <Label htmlFor={`owner-${member.uid}`} className="cursor-pointer">
-                                        {member.displayName || member.email || 'Unknown User'}
-                                    </Label>
+                        {/* Owners */}
+                        <div className="space-y-2">
+                            <Label>Owners</Label>
+                            <div className="space-y-2 border rounded-md p-3">
+                                {members.length === 0 && <p className="text-sm text-muted-foreground">Loading members...</p>}
+                                {members.map(member => (
+                                    <div key={member.uid} className="flex items-center space-x-2">
+                                        <input
+                                            type="checkbox"
+                                            id={`owner-${member.uid}`}
+                                            checked={form.watch('ownerIds')?.includes(member.uid)}
+                                            onChange={(e) => {
+                                                const checked = e.target.checked;
+                                                const current = form.getValues('ownerIds') || [];
+                                                if (checked) {
+                                                    form.setValue('ownerIds', [...current, member.uid], { shouldValidate: true });
+                                                } else {
+                                                    form.setValue('ownerIds', current.filter(id => id !== member.uid), { shouldValidate: true });
+                                                }
+                                            }}
+                                            className="h-4 w-4 rounded border-gray-300 accent-primary"
+                                        />
+                                        <Label htmlFor={`owner-${member.uid}`} className="cursor-pointer">
+                                            {member.displayName || member.email || 'Unknown User'}
+                                        </Label>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        {Object.keys(form.formState.errors).length > 0 && (
+                            <div className="text-red-500 text-xs text-center border border-red-200 bg-red-50 p-2 rounded">
+                                Please check all required fields above
+                            </div>
+                        )}
+                    </form>
+                )}
+
+                {/* ====== STEP 3: Review ====== */}
+                {step === 3 && (
+                    <div className="space-y-4 py-2">
+                        <div className="rounded-lg border p-4 space-y-3">
+                            <div className="flex items-center gap-3 pb-3 border-b">
+                                <span className="text-2xl">{TYPE_CARDS.find(t => t.value === selectedType)?.emoji}</span>
+                                <div>
+                                    <p className="font-bold">{form.getValues('name') || 'Unnamed Asset'}</p>
+                                    <p className="text-sm text-muted-foreground">{TYPE_CARDS.find(t => t.value === selectedType)?.label}</p>
                                 </div>
-                            ))}
+                            </div>
+                            <div className="grid grid-cols-2 gap-3 text-sm">
+                                <div>
+                                    <span className="text-muted-foreground">Invested</span>
+                                    <p className="font-semibold">{form.getValues('amountInvested') || '0'}</p>
+                                </div>
+                                <div>
+                                    <span className="text-muted-foreground">Current Value</span>
+                                    <p className="font-semibold">{form.getValues('currentValue') || 'Not set'}</p>
+                                </div>
+                                <div>
+                                    <span className="text-muted-foreground">Buy Date</span>
+                                    <p className="font-semibold">{form.getValues('buyDate') || 'Not set'}</p>
+                                </div>
+                                {form.getValues('source') && (
+                                    <div>
+                                        <span className="text-muted-foreground">Source</span>
+                                        <p className="font-semibold">{form.getValues('source')}</p>
+                                    </div>
+                                )}
+                            </div>
                         </div>
                     </div>
+                )}
 
-                    {/* Show generic error if any required field is missing */}
-                    {Object.keys(form.formState.errors).length > 0 && (
-                        <div className="text-red-500 text-xs text-center border border-red-200 bg-red-50 p-2 rounded">
-                            Please check all required fields above
-                        </div>
-                    )}
+                {/* Navigation Buttons */}
+                <div className="flex items-center justify-between pt-2">
+                    {step > 1 && !assetToEdit ? (
+                        <Button type="button" variant="outline" onClick={() => setStep(step - 1)} className="gap-1">
+                            <ArrowLeft className="h-4 w-4" /> Back
+                        </Button>
+                    ) : <div />}
 
-                    <Button type="submit" className="w-full" disabled={loading}>
-                        {loading ? <LoadingSpinner size="sm" className="mr-2" /> : (assetToEdit ? 'Update Asset' : 'Save Asset')}
-                    </Button>
-                </form>
+                    {step === 2 && !assetToEdit ? (
+                        <Button type="button" onClick={() => setStep(3)} className="gap-1">
+                            Review <ArrowRight className="h-4 w-4" />
+                        </Button>
+                    ) : step === 3 || assetToEdit ? (
+                        <Button type="submit" form="asset-form" disabled={loading} className="gap-1">
+                            {loading ? <LoadingSpinner size="sm" className="mr-1" /> : <Check className="h-4 w-4" />}
+                            {assetToEdit ? 'Update Asset' : 'Save Asset'}
+                        </Button>
+                    ) : null}
+                </div>
             </DialogContent>
         </Dialog>
     );

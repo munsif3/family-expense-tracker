@@ -1,11 +1,11 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useAuth } from '@/features/auth/AuthContext';
-import { Timestamp, where, orderBy, onSnapshot } from 'firebase/firestore';
+import { Timestamp } from 'firebase/firestore';
 
-import { createSecureQuery } from '@/lib/firestoreUtils';
 import { Transaction } from '@/types';
 import { startOfMonth, subMonths } from 'date-fns';
 import { useBudget } from '@/features/budget/useBudget';
+import { formatCurrency } from '@/lib/utils';
 
 export interface Insight {
     id: string;
@@ -25,42 +25,12 @@ const toDate = (val: Date | Timestamp | string | number | null | undefined): Dat
     return new Date(val as string | number);
 };
 
-export function useFinancialInsights() {
-    const { profile } = useAuth();
+export function useFinancialInsights(transactions: Transaction[]) {
+    const { household } = useAuth();
     const { localBudgets, categories } = useBudget(); // Access budget limits
-    const [transactions, setTransactions] = useState<Transaction[]>([]);
-    const [loading, setLoading] = useState(true);
 
-    // Fetch last 2 months of data (Current Month + Last Month) to compare
-    useEffect(() => {
-        if (!profile?.householdId) return;
-
-        const startDate = startOfMonth(subMonths(new Date(), 1)); // 1st of Last Month
-
-        const q = createSecureQuery({
-            collectionName: 'transactions',
-            householdId: profile.householdId,
-            userId: profile.uid,
-            constraints: [
-                where('date', '>=', startDate.toISOString()), // Assuming ISO string storage
-                orderBy('date', 'desc')
-            ]
-        });
-
-        const unsubscribe = onSnapshot(q, (snapshot) => {
-            const data = snapshot.docs.map(doc => ({
-                id: doc.id,
-                ...doc.data()
-            })) as Transaction[];
-            setTransactions(data);
-            setLoading(false);
-        });
-
-        return () => unsubscribe();
-    }, [profile?.householdId, profile?.uid]);
-
-    const insights = useMemo(() => {
-        if (loading || transactions.length === 0) return [];
+    const result = useMemo(() => {
+        if (transactions.length === 0) return { insights: [], stats: null };
 
         const newInsights: Insight[] = [];
         const now = new Date();
@@ -105,12 +75,6 @@ export function useFinancialInsights() {
         }
 
         // --- 2. Trend Spotting (MoM) ---
-        // Compare category spending Current vs Last Month (pro-rated logic is complex, simple absolute for now)
-        // Better logic: Compare "Spending to date" vs "Spending to same date last month"? 
-        // For simplicity: Alert if Current > Last Month Total * 1.1 (and Last Month is over)
-
-        // Let's do a simple comparison: "Utility bill is higher"
-        // Only valid if we have last month data.
         if (lastMonthTx.length > 0) {
             const currentByCat: Record<string, number> = {};
             const lastByCat: Record<string, number> = {};
@@ -134,7 +98,6 @@ export function useFinancialInsights() {
         }
 
         // --- 3. Positive Reinforcement ---
-        // Savings rate check?
         const income = currentMonthTx.filter(t => t.type === 'income').reduce((sum, t) => sum + t.amount, 0);
         const expense = currentMonthTx.filter(t => t.type === 'expense').reduce((sum, t) => sum + t.amount, 0);
 
@@ -151,9 +114,32 @@ export function useFinancialInsights() {
             }
         }
 
-        return newInsights.sort((a, b) => a.priority - b.priority);
+        // --- 4. Negative Balance Check ---
+        if (expense > income) {
+            const deficit = expense - income;
+            newInsights.push({
+                id: 'negative-balance',
+                type: 'warning',
+                title: 'Negative Cashflow',
+                message: `You've spent more than you earned this month. Deficit: ${formatCurrency(deficit, household?.currency || 'USD')}`,
+                priority: 0 // Top Priority
+            });
+        }
 
-    }, [transactions, localBudgets, categories, loading]);
+        return {
+            insights: newInsights.sort((a, b) => a.priority - b.priority),
+            stats: {
+                count: currentMonthTx.length,
+                income,
+                expense,
+                balance: income - expense
+            }
+        };
 
-    return { insights, loading };
+    }, [transactions, localBudgets, categories, household]);
+
+    return {
+        insights: result.insights,
+        stats: result.stats
+    };
 }

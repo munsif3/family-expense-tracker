@@ -10,6 +10,11 @@ service cloud.firestore {
     match /users/{userId} {
       allow read: if isAuthenticated();
       allow write: if isAuthenticated() && request.auth.uid == userId;
+
+      // Gamification subcollection (streak, etc.) — only the user themselves
+      match /gamification/{docId} {
+        allow read, write: if isAuthenticated() && request.auth.uid == userId;
+      }
     }
 
     // Households: Create allowed for auth, Read/Update for members

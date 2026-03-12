@@ -58,7 +58,7 @@ export function DatePicker({ date, setDate, className, placeholder = "Pick a dat
                     onSelect={handleSelect}
                     month={month}
                     onMonthChange={setMonth}
-                    captionLayout="dropdown-buttons"
+                    captionLayout="dropdown"
                     fromYear={1980}
                     toYear={2050}
                 />

@@ -7,14 +7,16 @@ import { db } from '@/lib/firebase';
 import { RecurringTransaction } from '@/types';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Loader2, Trash2, CalendarClock } from 'lucide-react';
+import { Loader2, Trash2, CalendarClock, Plus } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils';
 import { CATEGORIES } from '@/lib/constants';
+import { AddTransactionModal } from '@/features/transactions/AddTransactionModal';
 
 export default function SubscriptionsPage() {
     const { profile, household } = useAuth();
     const [recurring, setRecurring] = useState<RecurringTransaction[]>([]);
     const [loading, setLoading] = useState(true);
+    const [showAddModal, setShowAddModal] = useState(false);
 
     const currency = household?.currency || 'USD';
 
@@ -63,7 +65,18 @@ export default function SubscriptionsPage() {
                     <h1 className="text-3xl font-bold tracking-tight">Subscriptions & Recurring</h1>
                     <p className="text-muted-foreground mt-1">Manage your automated recurring expenses.</p>
                 </div>
+                <Button onClick={() => setShowAddModal(true)} className="gap-2">
+                    <Plus className="h-4 w-4" />
+                    Add Subscription
+                </Button>
             </div>
+
+            <AddTransactionModal
+                open={showAddModal}
+                onOpenChange={setShowAddModal}
+                forceFullMode
+                defaultRecurring
+            />
 
             {recurring.length === 0 ? (
                 <Card>

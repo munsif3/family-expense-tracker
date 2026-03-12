@@ -12,6 +12,9 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/features/auth/AuthContext';
 
 import { Asset } from '@/types';
+import { DataExportButton, DataImportButton } from '@/components/common/DataExportImport';
+import { assetService, AssetData } from '@/lib/api/assets';
+import { toast } from 'sonner';
 
 
 export default function SavingsPage() {
@@ -28,7 +31,7 @@ export default function SavingsPage() {
         membersMap
     } = useSavings();
 
-    const { user } = useAuth();
+    const { user, profile } = useAuth();
     const [viewMode, setViewMode] = useState<'family' | 'personal'>('family');
 
     const filteredAssets = useMemo(() => {
@@ -75,10 +78,53 @@ export default function SavingsPage() {
                     <h1 className="text-3xl font-bold tracking-tight">Savings & Investments</h1>
                     <p className="text-muted-foreground mt-1">Track your assets and portfolio growth</p>
                 </div>
-                <Button onClick={() => setOpenAdd(true)} className="gap-2">
-                    <Plus className="h-4 w-4" />
-                    Add Asset
-                </Button>
+                <div className="flex items-center gap-2">
+                    <DataExportButton data={assets} filename="savings.csv" />
+                    <DataImportButton
+                        sampleData={[{
+                            name: 'Gold Ring',
+                            type: 'Gold', // 'Gold' | 'FD' | 'Property' | 'Stock' | 'Crypto' | 'Bank' | 'Other'
+                            amountInvested: 1000,
+                            currentValue: 1200,
+                            buyDate: new Date().toISOString(),
+                            source: 'Jeweler',
+                            notes: '',
+                            currency: 'USD',
+                            meta: {},
+                            attachments: []
+                        }]}
+                        onImport={async (data) => {
+                            if (!user?.uid || !profile?.householdId) return;
+                            const validData = data.map(d => {
+                                const safeParse = (val: any, fallback: any) => {
+                                    if (typeof val === 'string') {
+                                        try { return JSON.parse(val); } catch { return fallback; }
+                                    }
+                                    return val || fallback;
+                                };
+
+                                return {
+                                    ...d,
+                                    buyDate: d.buyDate ? new Date(d.buyDate) : new Date(),
+                                    amountInvested: Number(d.amountInvested) || 0,
+                                    currentValue: Number(d.currentValue) || 0,
+                                    type: d.type || 'Other',
+                                    attachments: safeParse(d.attachments, []),
+                                    meta: safeParse(d.meta, {}),
+                                    ownerIds: safeParse(d.ownerIds, [])
+                                };
+                            }) as AssetData[];
+
+                            const count = await assetService.batchAddAssets(validData, profile.householdId, user.uid, currency);
+                            if (count > 0) {
+                                toast.success(`Imported ${count} assets`);
+                            }
+                        }} />
+                    <Button onClick={() => setOpenAdd(true)} className="gap-2">
+                        <Plus className="h-4 w-4" />
+                        Add Asset
+                    </Button>
+                </div>
             </div>
 
             <Tabs value={viewMode} onValueChange={(v: string) => setViewMode(v as 'family' | 'personal')} className="w-full">
