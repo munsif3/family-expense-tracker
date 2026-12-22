@@ -1,6 +1,6 @@
 # Family Finance Manager
 
-A production-ready, secure, and responsive finance manager for couples, built with Next.js 14 and Firebase.
+A secure and responsive finance manager for couples, built with Next.js 14 and Firebase.
 
 ## Features
 
